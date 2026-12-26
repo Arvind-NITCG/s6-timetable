@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>S6 CSE timetable picker</title>
-<meta name="claude:search" content="A weekly class timetable for S6 BTech CSE sections CS01, CS02 and CS03, Winter 2026-27. Choose a section and one course for each elective slot, and the week fills in with rooms and slots. Yellow page with a colour-coded week grid, a day view on phones, course dropdowns and a copy-as-text button. Also known as: class schedule, elective planner, slot timetable.">
+<meta name="claude:search" content="A weekly class timetable for S6 BTech CSE sections CS01, CS02 and CS03, Winter 2026-27. Choose a section and one course for each elective slot, and the week fills in with rooms and slots. Yellow page with a colour-coded week grid, day and week views on phones with a bottom bar, course dropdowns and a copy-as-text button. Also known as: class schedule, elective planner, slot timetable.">
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffd23f,#1d1906);--ink:light-dark(#1b1a17,#f6efd9);--soft:light-dark(#4c4527,#cfc4a0);--panel:light-dark(#fff,#2a2510);--line:light-dark(#d9d3bd,#4b4320);--hot:light-dark(#c22a16,#ff8a75)}
@@ -22,7 +22,7 @@ button,select{font:600 16px/1.2 Figtree,system-ui,sans-serif;color:inherit;min-h
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body data-tab="week">
 <main>
 
 <style>
@@ -57,18 +57,21 @@ td button small{font-size:13px;font-weight:400}
 td button.open{background:none;border:2px dashed var(--c)}
 td.lab{height:182px}
 @media(min-width:641px){td.lab button{min-height:182px;justify-content:flex-start}}
-@media(max-width:640px){#days{display:flex}.board.week table{width:720px}td.lab,td.lab button{height:auto}td.lab button{min-height:112px;justify-content:flex-start}}
+#hint,#tabs{display:none}
 .tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:14px 0 40px}
 .tools button{border:2px solid var(--ink);background:none;padding:0 16px;cursor:pointer}
 .tools button:first-child{background:var(--ink);color:var(--bg)}
 </style>
+<section id="tt">
 <div class="seg" id="days" role="group" aria-label="Day to show"></div>
+<p id="hint">Tap a box to choose or change that course.</p>
 <div class="board" id="board"></div>
 <div class="tools">
   <button id="copy" type="button">Copy as text</button>
   <button id="reset" type="button">Clear my picks</button>
   <span id="msg" role="status"></span>
 </div>
+</section>
 
 <style>
 .lead{margin:8px 0 18px;max-width:64ch}
@@ -80,7 +83,7 @@ td.lab{height:182px}
 .pick p{grid-column:1/-1;font-size:14px;line-height:1.45}
 .pick p span{display:block}.pick .when{color:var(--soft)}
 </style>
-<section>
+<section id="courses">
   <h2>Your courses</h2>
   <p class="lead">You can take one course per slot. Dashed boxes in the week are slots you haven’t decided yet. Your picks stay on this device and nobody else sees them.</p>
   <div id="picks"></div>
@@ -101,6 +104,61 @@ td.lab{height:182px}
   </ul>
 </section>
 </main>
+
+<style>
+/* Phone layout. Everything here applies only at 640px and below, so the desktop view is untouched. */
+@media(max-width:640px){
+  main{padding:16px 12px 96px}
+  h1{font-size:30px}h2{font-size:22px}
+  header{gap:12px;margin-bottom:12px}header p{font-size:15px;margin-top:4px}
+  header fieldset{width:100%}legend{position:absolute;clip-path:inset(50%)}
+  .seg{width:100%}.seg button{flex:1;padding:0 4px}
+  #days{display:flex;position:sticky;top:0;z-index:2;margin-bottom:0;box-shadow:0 0 0 6px var(--bg)}
+  #hint{display:block;font-size:14px;margin:12px 2px 8px}
+
+  .slot,.day button{position:relative;display:flex;flex-direction:column;justify-content:center;gap:2px;width:100%;min-height:56px;border:0;border-radius:8px;padding:8px 12px;text-align:left;font:600 16px/1.25 Figtree,system-ui,sans-serif}
+  .slot small,.day small{font-size:14px;font-weight:400}
+  .slot.open{background:none;border:2px dashed var(--c)}
+  .slot.free{min-height:44px;background:color-mix(in oklab,var(--line) 22%,var(--panel));color:var(--soft);font-weight:400;font-size:14px}
+  .slot select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+  .slot:focus-within{outline:3px solid var(--hot);outline-offset:1px}
+
+  .day{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+  .day li{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center}
+  .day time{font-weight:600;font-size:15px;line-height:1.25;font-variant-numeric:tabular-nums}
+  .day time small{display:block;color:var(--soft);font-size:13px}
+  .day .rest{color:var(--soft);font-size:14px;padding:4px 12px}
+  .day .lab .slot,.day .lab button{min-height:84px}
+
+  .board.week{padding:6px 4px}
+  .week table{border-spacing:2px}
+  .week thead th{padding:4px 0;text-align:center;font-size:14px}
+  .week thead th:first-child,.week tbody th{width:38px;padding:4px 0;font-size:13px;text-align:center}
+  .week td{height:52px}
+  .week td.lunch{height:26px}
+  .week td .slot,.week td button{height:100%;min-height:52px;padding:4px 2px;border-radius:5px;text-align:center;align-items:center;justify-content:center;font-size:13px;line-height:1.15;gap:1px}
+  .week td small{font-size:13px}
+  .week td.lab,.week td.lab .slot,.week td.lab button{height:104px;min-height:104px}
+
+  .tools{margin:12px 0 0;gap:8px}.tools button{flex:1}.tools span:empty{display:none}
+  .lead{font-size:15px;margin:6px 0 12px}
+  #picks{display:block;background:var(--panel);border-radius:14px;padding:0 12px}
+  .pick{padding:12px 0;gap:6px 10px;grid-template-columns:44px 1fr;border-radius:0}
+  .pick+.pick{border-top:1px solid var(--line)}
+  .pick p{grid-column:2}
+  .notes{margin-top:24px;padding-top:16px;font-size:15px}
+
+  [data-tab=week] #courses,[data-tab=courses] #tt{display:none}
+  #tabs{display:flex;gap:6px;position:fixed;inset:auto 0 0;z-index:3;padding:8px 12px;background:var(--panel);border-top:1px solid var(--line)}
+  #tabs button{flex:1;min-height:48px;border:0;background:none}
+  #tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+}
+@media(max-width:350px){.week td .slot,.week td button{letter-spacing:-.02em}}
+</style>
+<nav id="tabs" aria-label="Page sections">
+  <button type="button" data-v="week" aria-pressed="true">Timetable</button>
+  <button type="button" data-v="courses" aria-pressed="false">My courses</button>
+</nav>
 
 <script>
 {
@@ -140,6 +198,11 @@ const OPTS={
   ['CS2091E','DSA Lab (repeat)','NSL',REP,'Repeaters’ lab']],
  S1:['Machine Learning Lab',['CS4089E','Machine Learning Lab','BDL','Gopakumar G, P Arun Raj Kumar, Umamaheswara Sharma','Lab']],
  T1:['Software Engineering Lab',['CS4085E','Software Engineering Lab','SSL','K Manjusha, Shweta, Sourav Biswas','Lab']]};
+// Short names for the phone's Week view. A course missing here shows its code instead.
+const SHORT={CS3011E:'SE',CS3012E:'AI',CS3099E:'Project',CS4031E:'Net Sec',CS4045E:'Image Proc',CS4041E:'ML',CS4039E:'Comp Arch',
+ MS2184E:'Mgmt Sci',HS3023E:'Money & Bank',CS4032E:'Comp Sec',CS4060E:'ML Models',HS3021E:'Micro Eco',CS4061E:'AR & VR',MS2102E:'Pers Fin',
+ HS3026E:'Fin Lit',HS2043E:'Comics',HS2045E:'Culture',CS4102E:'AI Health','MC-3':'Minor',CS4087E:'CS Lab',CS1091E:'Prog Lab',
+ CS1092E:'PD Lab',CS2091E:'DSA Lab',CS4089E:'ML Lab',CS4085E:'SE Lab'};
 const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday'];
 const TIMES=['8:00','9:00','10:00','11:00','12:00','1:00','2:00','3:00','4:00','5:00'];
 // Institute Slots 1: one row per day, hours 8 to 12, then the afternoon lab, then 5 pm
@@ -172,17 +235,30 @@ const course=s=>{ // what a slot holds now: null when not taken
 };
 const hours=s=>GRID.flatMap((r,d)=>r.flatMap((x,i)=>x.replace('+','')===s?[DAYS[d].slice(0,3)+' '+(i===5?'2:00–4:50':TIMES[i===6?9:i]+(x.endsWith('+')?' (+)':''))]:[])).join(', ');
 
-const cell=(d,i)=>{
-  const raw=GRID[d][i],s=raw.replace('+',''),c=course(s),lab=i===5;
-  const a=lab?' class="lab" rowspan="3"':'';
-  if(!c)return`<td${a}></td>`;
-  return`<td${a}><button type="button" data-s="${s}" class="s ${s}${c.open?' open':''}"><span>${esc(c.name)}</span><small>${c.open?'Not chosen':esc(c.room)} · ${raw}</small></button></td>`;
+const options=s=>`<option value="">Choose a course</option>${OPTS[s].slice(1).map(c=>`<option value="${c[0]}">${esc(c[1])}</option>`).join('')}<option value="none">Not taking</option>`;
+// One class box. On a phone an invisible dropdown covers it, so a tap opens the phone's own picker.
+const box=(raw,mini)=>{
+  const s=raw.replace('+',''),c=course(s),phone=narrow.matches;
+  if(!c&&!phone)return'';
+  const top=!c?(mini?'':'Free'):mini?(c.open?'Pick':SHORT[c.code]||c.code):c.name;
+  const sub=mini||!c?raw:(c.open?'Not chosen':c.room)+' · '+raw;
+  const look=c?`s ${s}${c.open?' open':''}`:'free',words=`<span>${esc(top)}</span><small>${esc(sub)}</small>`;
+  return phone&&OPTS[s]?`<label class="slot ${look}">${words}<select data-s="${s}" aria-label="Course for slot ${s}">${options(s)}</select></label>`
+    :`<button type="button" data-s="${s}" class="${look}">${words}</button>`;
+};
+const cell=(d,i)=>`<td${i===5?' class="lab" rowspan="3"':''}>${box(GRID[d][i],narrow.matches)}</td>`;
+const dayList=d=>{
+  const row=(from,to,html,k='')=>`<li class="${k}"><time>${from}<small>${to}</small></time>${html}</li>`;
+  const li=GRID[d].map((raw,i)=>i===5?row('2:00','4:50',box(raw),'lab'):row(TIMES[i===6?9:i],TIMES[i===6?9:i].replace('00','50'),box(raw)));
+  li.splice(5,0,row('1:00','1:50','<span class="rest">Lunch break</span>'));
+  return`<ol class="day">${li.join('')}</ol>`;
 };
 const drawBoard=()=>{
-  const week=!narrow.matches||st.view==='week',days=week?[0,1,2,3,4]:[st.view];
+  const phone=narrow.matches,week=!phone||st.view==='week',days=[0,1,2,3,4];
   $('board').className='board'+(week?' week':'');
-  $('board').innerHTML=`<table><thead><tr><th scope="col">Time</th>${days.map(d=>`<th scope="col"${d===today?' class="now"':''}>${DAYS[d]}${d===today?' (today)':''}</th>`).join('')}</tr></thead><tbody>${TIMES.map((t,r)=>
-    `<tr><th scope="row">${t}</th>${r===5?`<td class="lunch" colspan="${days.length}">Lunch break</td>`:r===7||r===8?'':days.map(d=>cell(d,r<5?r:r===6?5:6)).join('')}</tr>`).join('')}</tbody></table>`;
+  $('board').innerHTML=!week?dayList(st.view):`<table><thead><tr><th scope="col">${phone?'':'Time'}</th>${days.map(d=>`<th scope="col"${d===today?' class="now"':''}>${phone?DAYS[d].slice(0,3):DAYS[d]+(d===today?' (today)':'')}</th>`).join('')}</tr></thead><tbody>${TIMES.map((t,r)=>
+    `<tr><th scope="row">${t}</th>${r===5?`<td class="lunch" colspan="5">Lunch break</td>`:r===7||r===8?'':days.map(d=>cell(d,r<5?r:r===6?5:6)).join('')}</tr>`).join('')}</tbody></table>`;
+  for(const e of $('board').querySelectorAll('select'))e.value=st.picks[e.dataset.s]||'';
   $('days').innerHTML=[...DAYS.map((d,i)=>[i,d.slice(0,3)]),['week','Week']].map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${st.view===v}">${l}</button>`).join('');
 };
 const info=s=>{
@@ -193,7 +269,7 @@ const info=s=>{
 };
 const drawPicks=()=>{
   $('picks').innerHTML=ORDER.map(s=>`<div class="pick"><b class="s ${s}">${s}</b>${OPTS[s]
-    ?`<select id="pick-${s}" data-s="${s}" aria-label="Course for slot ${s}"><option value="">Choose a course</option>${OPTS[s].slice(1).map(c=>`<option value="${c[0]}">${esc(c[1])}</option>`).join('')}<option value="none">Not taking</option></select>`
+    ?`<select id="pick-${s}" data-s="${s}" aria-label="Course for slot ${s}">${options(s)}</select>`
     :`<strong id="pick-${s}" tabindex="-1">${course(s).name}</strong>`}<p id="info-${s}"></p></div>`).join('');
 };
 const draw=()=>{
@@ -201,6 +277,7 @@ const draw=()=>{
   drawBoard();
   for(const s of ORDER){$('info-'+s).innerHTML=info(s);if(OPTS[s])$('pick-'+s).value=st.picks[s]||''}
 };
+const setTab=v=>{document.body.dataset.tab=v;for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.v===v)};
 const refocus=(box,v)=>$(box).querySelector(`[data-v="${v}"]`)?.focus();
 const text=()=>`S6 CSE ${st.sec}, Winter 2026-27\n`+DAYS.map((d,i)=>`\n${d}\n`+GRID[i].map((x,j)=>{
   const c=course(x.replace('+',''));
@@ -216,8 +293,10 @@ const start=d=>{
   narrow.addEventListener('change',drawBoard);
   $('sec').onclick=e=>{const v=e.target.dataset.v;if(!v)return;st.sec=v;save();draw();refocus('sec',v);location.hash=v.toLowerCase()};
   $('days').onclick=e=>{const v=e.target.dataset.v;if(!v)return;st.view=v==='week'?v:+v;drawBoard();refocus('days',v)};
-  $('picks').onchange=e=>{const s=e.target.dataset.s;if(!s)return;if(e.target.value)st.picks[s]=e.target.value;else delete st.picks[s];save();draw();$('msg').textContent=''};
-  $('board').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=$('pick-'+b.dataset.s);t.scrollIntoView({block:'center'});t.focus({preventScroll:true})};
+  const pick=e=>{const s=e.target.dataset.s;if(!s)return;if(e.target.value)st.picks[s]=e.target.value;else delete st.picks[s];save();draw();$('msg').textContent=''};
+  $('picks').onchange=$('board').onchange=pick;
+  $('tabs').onclick=e=>{const v=e.target.dataset.v;if(!v)return;setTab(v);scrollTo(0,0)};
+  $('board').onclick=e=>{const b=e.target.closest('button');if(!b)return;setTab('courses');const t=$('pick-'+b.dataset.s);t.scrollIntoView({block:'center'});t.focus({preventScroll:true})};
   $('reset').onclick=()=>{st.picks={Q1:'none'};save();draw();$('msg').textContent='Picks cleared.'};
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(text());$('msg').textContent='Copied. Paste it anywhere.'}catch(e){$('msg').textContent='Your browser blocked copying. Take a screenshot instead.'}};
 };
