@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>S6 CSE timetable picker</title>
+<meta name="claude:search" content="A weekly class timetable for S6 BTech CSE sections CS01, CS02 and CS03, Winter 2026-27. Choose a section and one course for each elective slot, and the week fills in with rooms and slots. Yellow page with a colour-coded week grid, a day view on phones, course dropdowns and a copy-as-text button. Also known as: class schedule, elective planner, slot timetable.">
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#1d1906);--ink:light-dark(#1b1a17,#f6efd9);--soft:light-dark(#4c4527,#cfc4a0);--panel:light-dark(#fff,#2a2510);--line:light-dark(#d9d3bd,#4b4320);--hot:light-dark(#c22a16,#ff8a75)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:clamp(18px,3vw,40px) max(16px,3vw) 48px}
+h1,h2{font-family:"Familjen Grotesk",Figtree,system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:26px}p{margin:0}
+button,select{font:600 16px/1.2 Figtree,system-ui,sans-serif;color:inherit;min-height:44px;border-radius:8px}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.s{--c:#999;background:color-mix(in oklab,var(--c) 38%,var(--panel))}
+.A1{--c:#f0563a}.B1{--c:#3f7fe8}.C1{--c:#19a974}.D1{--c:#a05be0}.E1{--c:#f08a1c}.F{--c:#e24c96}.G{--c:#12a5b8}.H{--c:#8a9a1f}
+.P1,.Q1,.R1,.S1,.T1{--c:#8b7f66}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;margin-bottom:20px}
+header p{margin-top:8px;max-width:56ch}
+fieldset{border:0;padding:0;margin:0}legend{padding:0;margin-bottom:6px;font-weight:600}
+.seg{display:flex;background:var(--panel);border-radius:10px;padding:4px;width:max-content}
+.seg button{border:0;background:none;padding:0 20px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header>
+  <div>
+    <h1>S6 CSE timetable</h1>
+    <p>Winter 2026-27, Institute Slots 1. Pick your section and courses, and the week fills in.</p>
+  </div>
+  <fieldset><legend>Your section</legend><div class="seg" id="sec"></div></fieldset>
+</header>
+
+<style>
+#days{display:none;margin-bottom:8px;width:100%}
+#days button{flex:1;padding:0 2px}
+.board{background:var(--panel);border-radius:14px;padding:10px;overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;width:100%;table-layout:fixed}
+th{font-weight:600;text-align:left;padding:4px 6px;vertical-align:top}
+thead th:first-child,tbody th{width:64px}
+thead th.now{color:var(--hot)}
+tbody th{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+td{padding:0;height:58px;border-radius:7px;background:color-mix(in oklab,var(--line) 22%,var(--panel))}
+td.lunch{height:34px;text-align:center;font-size:14px;color:var(--soft)}
+td button{display:flex;flex-direction:column;justify-content:space-between;gap:4px;width:100%;height:100%;min-height:58px;border:0;border-radius:7px;padding:7px 8px;text-align:left;cursor:pointer;font-size:14px;line-height:1.2}
+td button small{font-size:13px;font-weight:400}
+td button.open{background:none;border:2px dashed var(--c)}
+td.lab{height:182px}
+@media(min-width:641px){td.lab button{min-height:182px;justify-content:flex-start}}
+@media(max-width:640px){#days{display:flex}.board.week table{width:720px}td.lab,td.lab button{height:auto}td.lab button{min-height:112px;justify-content:flex-start}}
+.tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:14px 0 40px}
+.tools button{border:2px solid var(--ink);background:none;padding:0 16px;cursor:pointer}
+.tools button:first-child{background:var(--ink);color:var(--bg)}
+</style>
+<div class="seg" id="days" role="group" aria-label="Day to show"></div>
+<div class="board" id="board"></div>
+<div class="tools">
+  <button id="copy" type="button">Copy as text</button>
+  <button id="reset" type="button">Clear my picks</button>
+  <span id="msg" role="status"></span>
+</div>
+
+<style>
+.lead{margin:8px 0 18px;max-width:64ch}
+#picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
+.pick{background:var(--panel);border-radius:12px;padding:14px;display:grid;grid-template-columns:52px 1fr;gap:10px 12px;align-items:center;align-content:start}
+.pick b{display:grid;place-items:center;height:44px;border-radius:8px;font-family:"Familjen Grotesk",sans-serif;font-size:19px}
+.pick select{width:100%;border:2px solid var(--line);background:var(--panel);padding:0 8px}
+.pick strong{font-weight:600}
+.pick p{grid-column:1/-1;font-size:14px;line-height:1.45}
+.pick p span{display:block}.pick .when{color:var(--soft)}
+</style>
+<section>
+  <h2>Your courses</h2>
+  <p class="lead">You can take one course per slot. Dashed boxes in the week are slots you haven’t decided yet. Your picks stay on this device and nobody else sees them.</p>
+  <div id="picks"></div>
+</section>
+
+<style>
+.notes{margin-top:40px;padding-top:20px;border-top:2px solid var(--ink)}
+.notes ul{margin:12px 0 0;padding-left:20px;max-width:72ch}.notes li{margin-bottom:6px}
+</style>
+<section class="notes">
+  <h2>Check before you rely on it</h2>
+  <ul>
+    <li>This is an unofficial page, made from Version 1 of the department’s timetable. Rooms and slots can still change.</li>
+    <li>HM and OE course details come from the registration portal’s listing for batch CS01. CS02 and CS03 should confirm theirs on the portal.</li>
+    <li>“+” marks a slot’s extra hour, exactly as the institute grid prints it. The timetable doesn’t say how each course uses it.</li>
+    <li>In slot H, AI for Healthcare is printed together with MC-3, a minor course. Confirm which one is open to you.</li>
+    <li>Slot Q1 on Tuesday afternoon has only repeaters’ labs.</li>
+  </ul>
+</section>
+</main>
+
+<script>
+{
+const SECS={
+ CS01:{room:'NLHC-101',A1:'Shweta',B1:'Chandramani Choudhary'},
+ CS02:{room:'ELHC-302',A1:'K Manjusha',B1:'Santosh Kumar Behera'},
+ CS03:{room:'ELHC-403',A1:'Sourav Biswas',B1:'Jay Prakash'}};
+const REP='Anil Pinapati, Subhasree M, Raju Hazari, Jimmy Jose';
+// slot: [text while undecided, [code, course, room, faculty, type]...]
+const OPTS={
+ C1:['Network Security or Image Processing',
+  ['CS4031E','Network Security','ELHC-403','Vasudevan A R','CSE elective'],
+  ['CS4045E','Image Processing','ELHC-302','Lijiya A','CSE elective']],
+ D1:['Machine Learning, Architecture or HM',
+  ['CS4041E','Introduction to Machine Learning','NLHC-101','Gopakumar G','CSE elective'],
+  ['CS4039E','Computer Architecture','ELHC-403','Nirmal Kumar Boran','CSE elective'],
+  ['MS2184E','Introduction to Managerial Science','','SOMS ad-hoc faculty','HM'],
+  ['HS3023E','Money, Banking & Financial Markets','','HAS ad-hoc faculty','HM']],
+ E1:['Computer Security or ML Models',
+  ['CS4032E','Computer Security','ELHC-403','Vinod Pathari','CSE elective'],
+  ['CS4060E','Machine Learning Models','NLHC-101','Joe Cheri Ross','CSE elective']],
+ F:['Applied Micro Economics',
+  ['HS3021E','Applied Micro Economics','','Mohamad Aslam','HM or OE']],
+ G:['AR & VR or an HM course',
+  ['CS4061E','Foundations of AR & VR','NLHC-101','Santosh Kumar Behera','CSE elective'],
+  ['MS2102E','Personal Finance and Planning','','SOMS ad-hoc faculty','HM'],
+  ['HS3026E','Financial Literacy and Planning','','HAS ad-hoc faculty','HM or OE'],
+  ['HS2043E','Comics and Graphic Novels','','Tiasa Bal','HM'],
+  ['HS2045E','Introduction to Cultural Studies','','Vrinda Varma','HM or OE']],
+ H:['AI for Healthcare or a minor',
+  ['CS4102E','AI for Healthcare','NLHC-101','Jayaraj P B','Printed with MC-3'],
+  ['MC-3','Minor course (MC-3)','','','Minor']],
+ P1:['Computer Security Lab',['CS4087E','Computer Security Lab','NSL','Vinod Pathari, Hiran V Nath','Lab']],
+ Q1:['Repeaters’ labs',
+  ['CS1091E','Programming Lab (repeat)','NSL',REP,'Repeaters’ lab'],
+  ['CS1092E','Program Design Lab (repeat)','SSL',REP,'Repeaters’ lab'],
+  ['CS2091E','DSA Lab (repeat)','NSL',REP,'Repeaters’ lab']],
+ S1:['Machine Learning Lab',['CS4089E','Machine Learning Lab','BDL','Gopakumar G, P Arun Raj Kumar, Umamaheswara Sharma','Lab']],
+ T1:['Software Engineering Lab',['CS4085E','Software Engineering Lab','SSL','K Manjusha, Shweta, Sourav Biswas','Lab']]};
+const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday'];
+const TIMES=['8:00','9:00','10:00','11:00','12:00','1:00','2:00','3:00','4:00','5:00'];
+// Institute Slots 1: one row per day, hours 8 to 12, then the afternoon lab, then 5 pm
+const GRID=['F A1 B1 C1 D1+ P1 G','H B1 C1 D1 E1+ Q1 F','G C1 D1 E1 A1+ R1 H','F D1 E1 A1 B1+ S1 G','H E1 A1 B1 C1+ T1 F+'].map(r=>r.split(' '));
+const ORDER=['A1','B1','C1','D1','E1','F','G','H','P1','Q1','R1','S1','T1'];
+const KEY='s6-cse-timetable-w2627',$=i=>document.getElementById(i);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const wd=new Date().getDay(),today=wd>0&&wd<6?wd-1:-1,narrow=matchMedia('(max-width:640px)');
+let st={sec:'CS01',picks:{Q1:'none'},view:today<0?0:today};
+
+const take=o=>{ // accept only values this page knows
+  if(!o||typeof o!='object')return;
+  if(Object.hasOwn(SECS,o.sec))st.sec=o.sec;
+  if(o.picks&&typeof o.picks=='object'){
+    st.picks={};
+    for(const s in OPTS){const v=o.picks[s];if(v==='none'||OPTS[s].slice(1).some(c=>c[0]===v))st.picks[s]=v}
+  }
+  if(o.view==='week'||DAYS[o.view])st.view=o.view;
+};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({sec:st.sec,picks:st.picks}))}catch(e){}};
+const course=s=>{ // what a slot holds now: null when not taken
+  const x=SECS[st.sec];
+  if(s==='A1')return{code:'CS3011E',name:'Software Engineering',room:x.room,who:x.A1,type:'Core'};
+  if(s==='B1')return{code:'CS3012E',name:'Artificial Intelligence',room:x.room,who:x.B1,type:'Core'};
+  if(s==='R1')return{code:'CS3099E',name:'Project',room:'MB-206',who:'Vinod Pathari, Jimmy Jose',type:'Project'};
+  const v=st.picks[s];
+  if(v==='none')return null;
+  const c=OPTS[s].slice(1).find(c=>c[0]===v);
+  return c?{code:c[0],name:c[1],room:c[2]||'Room TBA',who:c[3],type:c[4]}:{open:true,name:OPTS[s][0]};
+};
+const hours=s=>GRID.flatMap((r,d)=>r.flatMap((x,i)=>x.replace('+','')===s?[DAYS[d].slice(0,3)+' '+(i===5?'2:00–4:50':TIMES[i===6?9:i]+(x.endsWith('+')?' (+)':''))]:[])).join(', ');
+
+const cell=(d,i)=>{
+  const raw=GRID[d][i],s=raw.replace('+',''),c=course(s),lab=i===5;
+  const a=lab?' class="lab" rowspan="3"':'';
+  if(!c)return`<td${a}></td>`;
+  return`<td${a}><button type="button" data-s="${s}" class="s ${s}${c.open?' open':''}"><span>${esc(c.name)}</span><small>${c.open?'Not chosen':esc(c.room)} · ${raw}</small></button></td>`;
+};
+const drawBoard=()=>{
+  const week=!narrow.matches||st.view==='week',days=week?[0,1,2,3,4]:[st.view];
+  $('board').className='board'+(week?' week':'');
+  $('board').innerHTML=`<table><thead><tr><th scope="col">Time</th>${days.map(d=>`<th scope="col"${d===today?' class="now"':''}>${DAYS[d]}${d===today?' (today)':''}</th>`).join('')}</tr></thead><tbody>${TIMES.map((t,r)=>
+    `<tr><th scope="row">${t}</th>${r===5?`<td class="lunch" colspan="${days.length}">Lunch break</td>`:r===7||r===8?'':days.map(d=>cell(d,r<5?r:r===6?5:6)).join('')}</tr>`).join('')}</tbody></table>`;
+  $('days').innerHTML=[...DAYS.map((d,i)=>[i,d.slice(0,3)]),['week','Week']].map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${st.view===v}">${l}</button>`).join('');
+};
+const info=s=>{
+  const c=course(s),w=`<span class="when">${hours(s)}</span>`;
+  if(!c)return`<span>Not taking anything in this slot</span>${w}`;
+  if(c.open)return`<span>Not chosen yet</span>${w}`;
+  return`<span>${esc([c.code,c.type,c.room].filter(Boolean).join(' · '))}</span>${c.who?`<span>${esc(c.who)}</span>`:''}${w}`;
+};
+const drawPicks=()=>{
+  $('picks').innerHTML=ORDER.map(s=>`<div class="pick"><b class="s ${s}">${s}</b>${OPTS[s]
+    ?`<select id="pick-${s}" data-s="${s}" aria-label="Course for slot ${s}"><option value="">Choose a course</option>${OPTS[s].slice(1).map(c=>`<option value="${c[0]}">${esc(c[1])}</option>`).join('')}<option value="none">Not taking</option></select>`
+    :`<strong id="pick-${s}" tabindex="-1">${course(s).name}</strong>`}<p id="info-${s}"></p></div>`).join('');
+};
+const draw=()=>{
+  $('sec').innerHTML=Object.keys(SECS).map(s=>`<button type="button" data-v="${s}" aria-pressed="${s===st.sec}">${s}</button>`).join('');
+  drawBoard();
+  for(const s of ORDER){$('info-'+s).innerHTML=info(s);if(OPTS[s])$('pick-'+s).value=st.picks[s]||''}
+};
+const refocus=(box,v)=>$(box).querySelector(`[data-v="${v}"]`)?.focus();
+const text=()=>`S6 CSE ${st.sec}, Winter 2026-27\n`+DAYS.map((d,i)=>`\n${d}\n`+GRID[i].map((x,j)=>{
+  const c=course(x.replace('+',''));
+  return c?`${j===5?'2:00–4:50':TIMES[j===6?9:j]}  ${c.name} (${c.open?'not chosen':c.room})`:''}).filter(Boolean).join('\n')).join('\n');
+
+const start=d=>{
+  try{take(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+  take(d);
+  const fromHash=()=>{const h=location.hash.slice(1).toUpperCase();if(Object.hasOwn(SECS,h)){st.sec=h;return true}};
+  fromHash();
+  drawPicks();draw();
+  addEventListener('hashchange',()=>{if(fromHash()){save();draw()}});
+  narrow.addEventListener('change',drawBoard);
+  $('sec').onclick=e=>{const v=e.target.dataset.v;if(!v)return;st.sec=v;save();draw();refocus('sec',v);location.hash=v.toLowerCase()};
+  $('days').onclick=e=>{const v=e.target.dataset.v;if(!v)return;st.view=v==='week'?v:+v;drawBoard();refocus('days',v)};
+  $('picks').onchange=e=>{const s=e.target.dataset.s;if(!s)return;if(e.target.value)st.picks[s]=e.target.value;else delete st.picks[s];save();draw();$('msg').textContent=''};
+  $('board').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=$('pick-'+b.dataset.s);t.scrollIntoView({block:'center'});t.focus({preventScroll:true})};
+  $('reset').onclick=()=>{st.picks={Q1:'none'};save();draw();$('msg').textContent='Picks cleared.'};
+  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(text());$('msg').textContent='Copied. Paste it anywhere.'}catch(e){$('msg').textContent='Your browser blocked copying. Take a screenshot instead.'}};
+};
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>st);
+if(hot?.ready)hot.ready(start);else start(hot?.data);
+}
+</script>
+</body>
+</html>
