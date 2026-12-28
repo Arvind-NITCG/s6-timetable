@@ -96,7 +96,7 @@ td.lab{height:182px}
 <section class="notes">
   <h2>Check before you rely on it</h2>
   <ul>
-    <li>This is an unofficial page, made from Version 1 of the department’s timetable. Rooms and slots can still change.</li>
+    <li>This is an unofficial page, made from Version 1 of the department’s timetable plus the slot changes emailed up to 28 December 2026. Rooms and slots can still change.</li>
     <li>HM and OE course details come from the registration portal’s listing for batch CS01. CS02 and CS03 should confirm theirs on the portal.</li>
     <li>“+” marks a slot’s extra hour, exactly as the institute grid prints it. The timetable doesn’t say how each course uses it.</li>
     <li>In slot H, AI for Healthcare is printed together with MC-3, a minor course. Confirm which one is open to you.</li>
@@ -119,7 +119,7 @@ td.lab{height:182px}
   .slot,.day button{position:relative;display:flex;flex-direction:column;justify-content:center;gap:2px;width:100%;min-height:56px;border:0;border-radius:8px;padding:8px 12px;text-align:left;font:600 16px/1.25 Figtree,system-ui,sans-serif}
   .slot small,.day small{font-size:14px;font-weight:400}
   .slot.open{background:none;border:2px dashed var(--c)}
-  .slot.free{min-height:44px;background:color-mix(in oklab,var(--line) 22%,var(--panel));color:var(--soft);font-weight:400;font-size:14px}
+  .slot.free,.day button.free,.week td button.free{min-height:44px;background:color-mix(in oklab,var(--line) 22%,var(--panel));color:var(--soft);font-weight:400;font-size:14px}
   .slot select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
   .slot:focus-within{outline:3px solid var(--hot);outline-offset:1px}
 
@@ -169,9 +169,10 @@ const SECS={
 const REP='Anil Pinapati, Subhasree M, Raju Hazari, Jimmy Jose';
 // slot: [text while undecided, [code, course, room, faculty, type]...]
 const OPTS={
- C1:['Network Security or Image Processing',
+ C1:['Security, Image Processing or Markets',
   ['CS4031E','Network Security','ELHC-403','Vasudevan A R','CSE elective'],
-  ['CS4045E','Image Processing','ELHC-302','Lijiya A','CSE elective']],
+  ['CS4045E','Image Processing','ELHC-302','Lijiya A','CSE elective'],
+  ['HS4022E','Financial Markets','','Mohamad Aslam','HM/OE, check portal']],
  D1:['Machine Learning, Architecture or HM',
   ['CS4041E','Introduction to Machine Learning','NLHC-101','Gopakumar G','CSE elective'],
   ['CS4039E','Computer Architecture','ELHC-403','Nirmal Kumar Boran','CSE elective'],
@@ -180,10 +181,10 @@ const OPTS={
  E1:['Computer Security or ML Models',
   ['CS4032E','Computer Security','ELHC-403','Vinod Pathari','CSE elective'],
   ['CS4060E','Machine Learning Models','NLHC-101','Joe Cheri Ross','CSE elective']],
- F:['Applied Micro Economics',
-  ['HS3021E','Applied Micro Economics','','Mohamad Aslam','HM or OE']],
+ F:['Slot F courses'], // no course here right now; add a line like the ones in G when one is confirmed
  G:['AR & VR or an HM course',
   ['CS4061E','Foundations of AR & VR','NLHC-101','Santosh Kumar Behera','CSE elective'],
+  ['HS3021E','Applied Micro Economics','','Mohamad Aslam','HM or OE'],
   ['MS2102E','Personal Finance and Planning','','SOMS ad-hoc faculty','HM'],
   ['HS3026E','Financial Literacy and Planning','','HAS ad-hoc faculty','HM or OE'],
   ['HS2043E','Comics and Graphic Novels','','Tiasa Bal','HM'],
@@ -200,7 +201,7 @@ const OPTS={
  T1:['Software Engineering Lab',['CS4085E','Software Engineering Lab','SSL','K Manjusha, Shweta, Sourav Biswas','Lab']]};
 // Short names for the phone's Week view. A course missing here shows its code instead.
 const SHORT={CS3011E:'SE',CS3012E:'AI',CS3099E:'Project',CS4031E:'Net Sec',CS4045E:'Image Proc',CS4041E:'ML',CS4039E:'Comp Arch',
- MS2184E:'Mgmt Sci',HS3023E:'Money & Bank',CS4032E:'Comp Sec',CS4060E:'ML Models',HS3021E:'Micro Eco',CS4061E:'AR & VR',MS2102E:'Pers Fin',
+ MS2184E:'Mgmt Sci',HS3023E:'Money & Bank',CS4032E:'Comp Sec',CS4060E:'ML Models',HS3021E:'Micro Eco',HS4022E:'Fin Mkts',CS4061E:'AR & VR',MS2102E:'Pers Fin',
  HS3026E:'Fin Lit',HS2043E:'Comics',HS2045E:'Culture',CS4102E:'AI Health','MC-3':'Minor',CS4087E:'CS Lab',CS1091E:'Prog Lab',
  CS1092E:'PD Lab',CS2091E:'DSA Lab',CS4089E:'ML Lab',CS4085E:'SE Lab'};
 const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday'];
@@ -223,13 +224,14 @@ const take=o=>{ // accept only values this page knows
   if(o.view==='week'||DAYS[o.view])st.view=o.view;
 };
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({sec:st.sec,picks:st.picks}))}catch(e){}};
+const empty=s=>OPTS[s]?.length===1; // slot has no courses to offer
 const course=s=>{ // what a slot holds now: null when not taken
   const x=SECS[st.sec];
   if(s==='A1')return{code:'CS3011E',name:'Software Engineering',room:x.room,who:x.A1,type:'Core'};
   if(s==='B1')return{code:'CS3012E',name:'Artificial Intelligence',room:x.room,who:x.B1,type:'Core'};
   if(s==='R1')return{code:'CS3099E',name:'Project',room:'MB-206',who:'Vinod Pathari, Jimmy Jose',type:'Project'};
   const v=st.picks[s];
-  if(v==='none')return null;
+  if(v==='none'||empty(s))return null;
   const c=OPTS[s].slice(1).find(c=>c[0]===v);
   return c?{code:c[0],name:c[1],room:c[2]||'Room TBA',who:c[3],type:c[4]}:{open:true,name:OPTS[s][0]};
 };
@@ -243,7 +245,7 @@ const box=(raw,mini)=>{
   const top=!c?(mini?'':'Free'):mini?(c.open?'Pick':SHORT[c.code]||c.code):c.name;
   const sub=mini||!c?raw:(c.open?'Not chosen':c.room)+' · '+raw;
   const look=c?`s ${s}${c.open?' open':''}`:'free',words=`<span>${esc(top)}</span><small>${esc(sub)}</small>`;
-  return phone&&OPTS[s]?`<label class="slot ${look}">${words}<select data-s="${s}" aria-label="Course for slot ${s}">${options(s)}</select></label>`
+  return phone&&OPTS[s]&&!empty(s)?`<label class="slot ${look}">${words}<select data-s="${s}" aria-label="Course for slot ${s}">${options(s)}</select></label>`
     :`<button type="button" data-s="${s}" class="${look}">${words}</button>`;
 };
 const cell=(d,i)=>`<td${i===5?' class="lab" rowspan="3"':''}>${box(GRID[d][i],narrow.matches)}</td>`;
@@ -263,19 +265,20 @@ const drawBoard=()=>{
 };
 const info=s=>{
   const c=course(s),w=`<span class="when">${hours(s)}</span>`;
+  if(empty(s))return`<span>No course in this slot right now</span>${w}`;
   if(!c)return`<span>Not taking anything in this slot</span>${w}`;
   if(c.open)return`<span>Not chosen yet</span>${w}`;
   return`<span>${esc([c.code,c.type,c.room].filter(Boolean).join(' · '))}</span>${c.who?`<span>${esc(c.who)}</span>`:''}${w}`;
 };
 const drawPicks=()=>{
-  $('picks').innerHTML=ORDER.map(s=>`<div class="pick"><b class="s ${s}">${s}</b>${OPTS[s]
+  $('picks').innerHTML=ORDER.map(s=>`<div class="pick"><b class="s ${s}">${s}</b>${OPTS[s]&&!empty(s)
     ?`<select id="pick-${s}" data-s="${s}" aria-label="Course for slot ${s}">${options(s)}</select>`
-    :`<strong id="pick-${s}" tabindex="-1">${course(s).name}</strong>`}<p id="info-${s}"></p></div>`).join('');
+    :`<strong id="pick-${s}" tabindex="-1">${course(s)?.name||'Free'}</strong>`}<p id="info-${s}"></p></div>`).join('');
 };
 const draw=()=>{
   $('sec').innerHTML=Object.keys(SECS).map(s=>`<button type="button" data-v="${s}" aria-pressed="${s===st.sec}">${s}</button>`).join('');
   drawBoard();
-  for(const s of ORDER){$('info-'+s).innerHTML=info(s);if(OPTS[s])$('pick-'+s).value=st.picks[s]||''}
+  for(const s of ORDER){$('info-'+s).innerHTML=info(s);if(OPTS[s]&&!empty(s))$('pick-'+s).value=st.picks[s]||''}
 };
 const setTab=v=>{document.body.dataset.tab=v;for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.v===v)};
 const refocus=(box,v)=>$(box).querySelector(`[data-v="${v}"]`)?.focus();
